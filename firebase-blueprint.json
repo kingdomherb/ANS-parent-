@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered parent or admin user profile containing contact details and selected school branch.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "fullName": { "type": "string", "description": "Full display name" },
+        "email": { "type": "string", "description": "Parent or admin email address" },
+        "phoneNumber": { "type": "string", "description": "Parent WhatsApp or phone number" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "role": { "type": "string", "enum": ["parent", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "fullName", "branchId", "role", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student profile linking child identity, class, homeroom teacher, branch, and parent info.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner parent Firebase Auth UID" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "fullName": { "type": "string" },
+        "nis": { "type": "string" },
+        "className": { "type": "string" },
+        "homeroomTeacher": { "type": "string" },
+        "gender": { "type": "string", "enum": ["L", "P"] },
+        "birthDate": { "type": "string" },
+        "parentName": { "type": "string" },
+        "parentPhone": { "type": "string" },
+        "parentEmail": { "type": "string" },
+        "photoUri": { "type": "string" },
+        "address": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "branchId", "fullName", "className", "homeroomTeacher", "parentName", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily digital attendance record including arrival/departure time and status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "className": { "type": "string" },
+        "dateStr": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "status": { "type": "string", "enum": ["hadir", "izin", "sakit", "alfa"] },
+        "checkInTime": { "type": "string" },
+        "checkOutTime": { "type": "string" },
+        "lateMinutes": { "type": "integer" },
+        "note": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "branchId", "dateStr", "monthKey", "status", "createdAt", "updatedAt"]
+    },
+    "TahfidzRecord": {
+      "title": "TahfidzRecord",
+      "description": "Tahfidz and murojaah progress record for Al-Quran memorization monitoring.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "surahName": { "type": "string" },
+        "ayatRange": { "type": "string" },
+        "recordType": { "type": "string", "enum": ["hafalan", "murojaah"] },
+        "quality": { "type": "string", "enum": ["mumtaz", "jayyid_jiddan", "jayyid", "perlu_bimbingan"] },
+        "progressPercent": { "type": "integer" },
+        "teacherNote": { "type": "string" },
+        "dateStr": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "branchId", "surahName", "ayatRange", "recordType", "quality", "progressPercent", "dateStr", "createdAt", "updatedAt"]
+    },
+    "DailyReport": {
+      "title": "DailyReport",
+      "description": "PAUD daily report covering meal, nap, toilet training, activities, and mood.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "dateStr": { "type": "string" },
+        "mealStatus": { "type": "string", "enum": ["habis", "setengah", "sedikit", "tidak_makan"] },
+        "mealMenu": { "type": "string" },
+        "napDuration": { "type": "string" },
+        "napQuality": { "type": "string", "enum": ["nyenyak", "cukup", "tidak_tidur"] },
+        "toiletTraining": { "type": "string", "enum": ["mandiri", "dibantu", "belum"] },
+        "activitySummary": { "type": "string" },
+        "mood": { "type": "string", "enum": ["ceria", "tenang", "rewel", "mengantuk"] },
+        "teacherNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "branchId", "dateStr", "mealStatus", "napQuality", "toiletTraining", "activitySummary", "mood", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "School tuition (SPP), activity fees, payment history, and proof notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "title": { "type": "string" },
+        "category": { "type": "string", "enum": ["spp", "kegiatan", "seragam", "buku"] },
+        "monthLabel": { "type": "string" },
+        "amountRupiah": { "type": "integer" },
+        "dueDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["belum_lunas", "menunggu_verifikasi", "lunas"] },
+        "paymentMethod": { "type": "string" },
+        "paymentRef": { "type": "string" },
+        "paidAtStr": { "type": "string" },
+        "proofNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "studentId", "studentName", "branchId", "title", "category", "amountRupiah", "dueDate", "status", "createdAt", "updatedAt"]
+    },
+    "SchoolNotification": {
+      "title": "SchoolNotification",
+      "description": "Notifications sent to parents regarding attendance, tahfidz, daily report, finance, and announcements.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru", "all"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "category": { "type": "string", "enum": ["absensi", "tahfidz", "daily", "keuangan", "pengumuman"] },
+        "readFlag": { "type": "boolean" },
+        "dateStr": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "branchId", "title", "message", "category", "readFlag", "dateStr", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Public school teacher directory per branch (no private PII).",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "enum": ["pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "fullName": { "type": "string" },
+        "roleTitle": { "type": "string" },
+        "assignedClass": { "type": "string" },
+        "specialty": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "status": { "type": "string", "enum": ["aktif", "cuti"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "fullName", "roleTitle", "assignedClass", "status", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "School announcements, holiday notices, agendas, and competition details.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "enum": ["all", "pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["pengumuman", "lomba", "libur", "agenda"] },
+        "dateStr": { "type": "string" },
+        "authorName": { "type": "string" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "title", "body", "category", "dateStr", "authorName", "pinned", "createdAt", "updatedAt"]
+    },
+    "CalendarEvent": {
+      "title": "CalendarEvent",
+      "description": "School calendar schedule for activities, holidays, agendas, and competitions.",
+      "type": "object",
+      "properties": {
+        "branchId": { "type": "string", "enum": ["all", "pancasila", "blki", "panglima_aim", "kota_baru"] },
+        "title": { "type": "string" },
+        "eventDate": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["kegiatan", "libur", "agenda", "lomba"] },
+        "timeLabel": { "type": "string" },
+        "location": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branchId", "title", "eventDate", "eventType", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "User profiles scoped to owner or admin." },
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Student database scoped to parent userId or admin." },
+    "/attendance/{recordId}": { "schema": { "$ref": "#/entities/AttendanceRecord" }, "description": "Digital attendance records." },
+    "/tahfidz/{recordId}": { "schema": { "$ref": "#/entities/TahfidzRecord" }, "description": "Tahfidz and murojaah records." },
+    "/daily_reports/{reportId}": { "schema": { "$ref": "#/entities/DailyReport" }, "description": "PAUD daily reports." },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Tuition invoices and payment history." },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/SchoolNotification" }, "description": "Parent school notifications." },
+    "/teachers/{teacherId}": { "schema": { "$ref": "#/entities/Teacher" }, "description": "Branch teacher directory (admin-managed)." },
+    "/announcements/{announcementId}": { "schema": { "$ref": "#/entities/Announcement" }, "description": "School announcements (admin-managed)." },
+    "/calendar_events/{eventId}": { "schema": { "$ref": "#/entities/CalendarEvent" }, "description": "School calendar events (admin-managed)." }
+  }
+}

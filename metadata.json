@@ -1,0 +1,6 @@
+{
+  "name": "ANS Parent",
+  "description": "Aplikasi monitoring siswa, absensi digital, tahfidz, daily report PAUD, keuangan sekolah, pengumuman, dan dashboard admin cabang untuk ANS Islamic School.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,425 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidBranch(b) {
+      return b in ['pancasila', 'blki', 'panglima_aim', 'kota_baru'];
+    }
+
+    function isValidBranchOrAll(b) {
+      return b == 'all' || isValidBranch(b);
+    }
+
+    function isTimestampBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email' in request.auth.token &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email == 'arezlapez30@gmail.com' &&
+         request.auth.token.email_verified == true)
+      );
+    }
+
+    function isOptString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- SCHEMA VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+        isOptString(data, 'email', 120) &&
+        isOptString(data, 'phoneNumber', 30) &&
+        isValidBranch(data.branchId) &&
+        data.role in ['parent', 'admin'] &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidStudent(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidBranch(data.branchId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+        isOptString(data, 'nis', 32) &&
+        data.className is string && data.className.size() >= 1 && data.className.size() <= 50 &&
+        data.homeroomTeacher is string && data.homeroomTeacher.size() >= 1 && data.homeroomTeacher.size() <= 80 &&
+        (!('gender' in data) || data.gender in ['L', 'P']) &&
+        isOptString(data, 'birthDate', 30) &&
+        data.parentName is string && data.parentName.size() >= 1 && data.parentName.size() <= 80 &&
+        isOptString(data, 'parentPhone', 30) &&
+        isOptString(data, 'parentEmail', 120) &&
+        isOptString(data, 'photoUri', 500) &&
+        isOptString(data, 'address', 240) &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidAttendance(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        isValidBranch(data.branchId) &&
+        isOptString(data, 'className', 50) &&
+        data.dateStr is string && data.dateStr.size() >= 8 && data.dateStr.size() <= 20 &&
+        data.monthKey is string && data.monthKey.size() == 7 &&
+        data.status in ['hadir', 'izin', 'sakit', 'alfa'] &&
+        isOptString(data, 'checkInTime', 16) &&
+        isOptString(data, 'checkOutTime', 16) &&
+        (!('lateMinutes' in data) || (data.lateMinutes is int && data.lateMinutes >= 0 && data.lateMinutes <= 480)) &&
+        isOptString(data, 'note', 300) &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidTahfidz(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        isValidBranch(data.branchId) &&
+        data.surahName is string && data.surahName.size() >= 1 && data.surahName.size() <= 60 &&
+        data.ayatRange is string && data.ayatRange.size() >= 1 && data.ayatRange.size() <= 40 &&
+        data.recordType in ['hafalan', 'murojaah'] &&
+        data.quality in ['mumtaz', 'jayyid_jiddan', 'jayyid', 'perlu_bimbingan'] &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        isOptString(data, 'teacherNote', 300) &&
+        data.dateStr is string && data.dateStr.size() >= 8 && data.dateStr.size() <= 20 &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidDailyReport(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        isValidBranch(data.branchId) &&
+        data.dateStr is string && data.dateStr.size() >= 8 && data.dateStr.size() <= 20 &&
+        data.mealStatus in ['habis', 'setengah', 'sedikit', 'tidak_makan'] &&
+        isOptString(data, 'mealMenu', 120) &&
+        isOptString(data, 'napDuration', 40) &&
+        data.napQuality in ['nyenyak', 'cukup', 'tidak_tidur'] &&
+        data.toiletTraining in ['mandiri', 'dibantu', 'belum'] &&
+        data.activitySummary is string && data.activitySummary.size() >= 1 && data.activitySummary.size() <= 300 &&
+        data.mood in ['ceria', 'tenang', 'rewel', 'mengantuk'] &&
+        isOptString(data, 'teacherNote', 300) &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidInvoice(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        isValidBranch(data.branchId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.category in ['spp', 'kegiatan', 'seragam', 'buku'] &&
+        isOptString(data, 'monthLabel', 40) &&
+        data.amountRupiah is int && data.amountRupiah >= 0 && data.amountRupiah <= 100000000 &&
+        data.dueDate is string && data.dueDate.size() >= 4 && data.dueDate.size() <= 30 &&
+        data.status in ['belum_lunas', 'menunggu_verifikasi', 'lunas'] &&
+        isOptString(data, 'paymentMethod', 40) &&
+        isOptString(data, 'paymentRef', 80) &&
+        isOptString(data, 'paidAtStr', 30) &&
+        isOptString(data, 'proofNote', 300) &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidBranchOrAll(data.branchId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        data.category in ['absensi', 'tahfidz', 'daily', 'keuangan', 'pengumuman'] &&
+        data.readFlag is bool &&
+        data.dateStr is string && data.dateStr.size() >= 4 && data.dateStr.size() <= 30 &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidTeacher(data) {
+      return isValidBranch(data.branchId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 80 &&
+        data.roleTitle is string && data.roleTitle.size() >= 1 && data.roleTitle.size() <= 60 &&
+        data.assignedClass is string && data.assignedClass.size() >= 1 && data.assignedClass.size() <= 50 &&
+        isOptString(data, 'specialty', 80) &&
+        (!('experienceYears' in data) || (data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60)) &&
+        data.status in ['aktif', 'cuti'] &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidAnnouncement(data) {
+      return isValidBranchOrAll(data.branchId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.category in ['pengumuman', 'lomba', 'libur', 'agenda'] &&
+        data.dateStr is string && data.dateStr.size() >= 4 && data.dateStr.size() <= 30 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.pinned is bool &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    function isValidCalendarEvent(data) {
+      return isValidBranchOrAll(data.branchId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.eventDate is string && data.eventDate.size() >= 8 && data.eventDate.size() <= 20 &&
+        data.eventType in ['kegiatan', 'libur', 'agenda', 'lomba'] &&
+        isOptString(data, 'timeLabel', 40) &&
+        isOptString(data, 'location', 100) &&
+        isOptString(data, 'description', 400) &&
+        isTimestampBound(data.createdAt) &&
+        isTimestampBound(data.updatedAt);
+    }
+
+    // --- ADMINS (trusted read-only marker for clients) ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // --- USERS (PII strictly isolated to owner or admin) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().role == 'parent' &&
+        incoming().keys().hasAll(['userId', 'fullName', 'branchId', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'fullName', 'email', 'phoneNumber', 'branchId', 'role', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            request.auth.uid == userId &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'email', 'phoneNumber', 'branchId', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // --- STUDENTS ---
+    match /students/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'branchId', 'fullName', 'className', 'homeroomTeacher', 'parentName', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'branchId', 'fullName', 'nis', 'className', 'homeroomTeacher', 'gender', 'birthDate', 'parentName', 'parentPhone', 'parentEmail', 'photoUri', 'address', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(studentId) &&
+        isValidStudent(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'fullName', 'nis', 'className', 'homeroomTeacher', 'gender', 'birthDate', 'parentName', 'parentPhone', 'parentEmail', 'photoUri', 'address', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(studentId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- ATTENDANCE ---
+    match /attendance/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidAttendance(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'branchId', 'dateStr', 'monthKey', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'branchId', 'className', 'dateStr', 'monthKey', 'status', 'checkInTime', 'checkOutTime', 'lateMinutes', 'note', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidAttendance(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkInTime', 'checkOutTime', 'lateMinutes', 'note', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- TAHFIDZ ---
+    match /tahfidz/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidTahfidz(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'branchId', 'surahName', 'ayatRange', 'recordType', 'quality', 'progressPercent', 'dateStr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'branchId', 'surahName', 'ayatRange', 'recordType', 'quality', 'progressPercent', 'teacherNote', 'dateStr', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(recordId) &&
+        isValidTahfidz(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['surahName', 'ayatRange', 'recordType', 'quality', 'progressPercent', 'teacherNote', 'dateStr', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(recordId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- DAILY REPORTS PAUD ---
+    match /daily_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidDailyReport(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'branchId', 'dateStr', 'mealStatus', 'napQuality', 'toiletTraining', 'activitySummary', 'mood', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'branchId', 'dateStr', 'mealStatus', 'mealMenu', 'napDuration', 'napQuality', 'toiletTraining', 'activitySummary', 'mood', 'teacherNote', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidDailyReport(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['mealStatus', 'mealMenu', 'napDuration', 'napQuality', 'toiletTraining', 'activitySummary', 'mood', 'teacherNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(reportId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- INVOICES (KEUANGAN SEKOLAH) ---
+    match /invoices/{invoiceId} {
+      allow get: if isSignedIn() && isValidId(invoiceId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(invoiceId) &&
+        isValidInvoice(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'studentId', 'studentName', 'branchId', 'title', 'category', 'amountRupiah', 'dueDate', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'studentId', 'studentName', 'branchId', 'title', 'category', 'monthLabel', 'amountRupiah', 'dueDate', 'status', 'paymentMethod', 'paymentRef', 'paidAtStr', 'proofNote', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(invoiceId) &&
+        isValidInvoice(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            existing().status != 'lunas' &&
+            incoming().status in ['belum_lunas', 'menunggu_verifikasi'] &&
+            incoming().amountRupiah == existing().amountRupiah &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'paymentMethod', 'paymentRef', 'paidAtStr', 'proofNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(invoiceId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- NOTIFICATIONS ---
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+        isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        (incoming().userId == request.auth.uid || isAdmin()) &&
+        incoming().keys().hasAll(['userId', 'branchId', 'title', 'message', 'category', 'readFlag', 'dateStr', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'branchId', 'title', 'message', 'category', 'readFlag', 'dateStr', 'createdAt', 'updatedAt']);
+      allow update: if isSignedIn() &&
+        isValidId(notifId) &&
+        isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            existing().userId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['readFlag', 'updatedAt'])
+          )
+        );
+      allow delete: if isSignedIn() && isValidId(notifId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // --- TEACHERS DIRECTORY (Public non-PII school catalog, admin-managed) ---
+    match /teachers/{teacherId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() &&
+        isValidId(teacherId) &&
+        isValidTeacher(incoming()) &&
+        incoming().keys().hasAll(['branchId', 'fullName', 'roleTitle', 'assignedClass', 'status', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['branchId', 'fullName', 'roleTitle', 'assignedClass', 'specialty', 'experienceYears', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(teacherId) &&
+        isValidTeacher(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'fullName', 'roleTitle', 'assignedClass', 'specialty', 'experienceYears', 'status', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(teacherId);
+    }
+
+    // --- ANNOUNCEMENTS (School bulletins, admin-managed) ---
+    match /announcements/{announcementId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().keys().hasAll(['branchId', 'title', 'body', 'category', 'dateStr', 'authorName', 'pinned', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['branchId', 'title', 'body', 'category', 'dateStr', 'authorName', 'pinned', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(announcementId) &&
+        isValidAnnouncement(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'title', 'body', 'category', 'dateStr', 'authorName', 'pinned', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(announcementId);
+    }
+
+    // --- CALENDAR EVENTS (School schedule, admin-managed) ---
+    match /calendar_events/{eventId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidCalendarEvent(incoming()) &&
+        incoming().keys().hasAll(['branchId', 'title', 'eventDate', 'eventType', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['branchId', 'title', 'eventDate', 'eventType', 'timeLabel', 'location', 'description', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() &&
+        isValidId(eventId) &&
+        isValidCalendarEvent(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'title', 'eventDate', 'eventType', 'timeLabel', 'location', 'description', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(eventId);
+    }
+  }
+}
